@@ -179,7 +179,7 @@ function review(q,ok){P.rev||=[];let x=P.rev.find(r=>r.q[0]==q[0]);
  else if(x&&x.due<=day()){x.step++;if(x.step>2)P.rev.splice(P.rev.indexOf(x),1);else x.due=day(-[1,3,7][x.step])}save()}
 function meter(l,f){const i=$("i");i.style.width=Math.min(f,1)*100+"%";add(v,$("small","",l),add($("div","bar"),i))}
 function quiz(k,L=bankSoal(k)){let n=0,s=0;const keliru=[];const next=()=>{v.replaceChildren();
- if(n==L.length||(k=="Simulasi"&&Date.now()>end)){P.score[k]=Math.round(s/L.length*100);const m=k.match(/^(Kotoba|Bunpou|Choukai) (Minna|Irodori) /);if(m&&L.length>=10){P.score[m[1]]=P.score[k];P.ujian=[{k,n:P.score[k],t:new Date().toLocaleDateString("id-ID")},...(P.ujian||[])].slice(0,10)}save();add(v,$("div","box jp","Nilai "+k+": "+P.score[k]+"%"),btn("Kembali",()=>go("Ujian"),"p"),...(keliru.length?[btn("Ulangi "+keliru.length+" soal yang salah",()=>quiz("Ulangan",[...keliru]),"opt")]:[]),...L.map(x=>add($("div","box"+(keliru.includes(x)?" no":"")),...(keliru.includes(x)?[$("b","","✗ Salah dijawab")]:[]),$("div","",x[0]),$("div","ok","Jawaban: "+x[1][0]))));return}
+ if(n==L.length||(k=="Simulasi"&&Date.now()>end)){P.score[k]=Math.round(s/L.length*100);const m=k.match(/^(Kotoba|Bunpou|Choukai) (Minna|Irodori) /);if(m&&L.length>=10){P.score[m[1]]=P.score[k];P.ujian=[{k,n:P.score[k],t:new Date().toLocaleDateString("id-ID")},...(P.ujian||[])].slice(0,10)}const uji=k.startsWith("Lulus ");if(uji&&P.score[k]>=80){P.lulus||={};P.lulus[k]=true}save();add(v,$("div","box jp","Nilai "+k+": "+P.score[k]+"%"+(uji?(P.score[k]>=80?" · Lulus!":" · Belum lulus, minimal 80%"):"")),btn("Kembali",()=>go(uji?"Belajar":"Ujian"),"p"),...(keliru.length?[btn("Ulangi "+keliru.length+" soal yang salah",()=>quiz("Ulangan",[...keliru]),"opt")]:[]),...L.map(x=>add($("div","box"+(keliru.includes(x)?" no":"")),...(keliru.includes(x)?[$("b","","✗ Salah dijawab")]:[]),$("div","",x[0]),$("div","ok","Jawaban: "+x[1][0]))));return}
  const [q,o,snd]=L[n],box=add($("div","box"),$("small","",(n+1)+" dari "+L.length),$("div","jp",q));
  if(snd)box.append(audio(snd));
  if(k=="Simulasi"){const tm=$("small");box.prepend(tm);const id=setInterval(()=>{if(!tm.isConnected)return clearInterval(id);const r=Math.ceil((end-Date.now())/1000);if(r<=0){clearInterval(id);next()}else tm.textContent="Sisa waktu "+r+" detik"},500)}
@@ -252,8 +252,15 @@ function materi(){
  const geser=d=>{ir?irL+=d:bab+=d;cari="";maxK=40;go("Belajar")},kini=ir?irL:bab;
  const nav2=[["‹",-1,"Sebelumnya",kini<=1],["›",1,"Berikutnya",kini>=(ir?36:25)]].map(([t,d,l,mati])=>{const b=btn(t,()=>geser(d));b.setAttribute("aria-label",l);b.disabled=mati;return b});
  P.pos={buku,bab,irL,sub};save();
+ const kunci="Lulus "+(ir?"Irodori pelajaran ":"Minna bab ")+kini,lulus=(P.lulus||{})[kunci];
+ const acak=a=>[...a].sort(()=>Math.random()-.5);
+ const ujian=()=>{const arti=[...new Set(semua.map(x=>x.arti))],kal=(ir?IB:BP).flat().map(x=>x[2]);
+  const soal=(tanya,benar,pool)=>[tanya,[benar,...acak(pool.filter(x=>x!=benar)).slice(0,3)]];
+  const g=acak(pola).slice(0,4).map(x=>soal("Kalimat Jepang untuk: "+x[3],x[2],kal));
+  quiz(kunci,acak([...g,...acak(kata).slice(0,10-g.length).map(w=>soal("Arti "+w.jp+"?",w.arti,arti))]))};
+ if(!lulus&&kini<(ir?36:25)){nav2[1].onclick=()=>alertLine("Lulus ujian "+unit+" ini dulu (minimal 80%). Untuk melompat, pakai daftar pilihan.")}
  add(v,add($("div","pilih"),nav2[0],pil,nav2[1]),tab);v.classList.toggle("tutup",tutup);
- document.body.dataset.sub=sub;const toggle=()=>btn(tutup?"Tampilkan arti":"Sembunyikan arti",b=>{tutup=!tutup;v.classList.toggle("tutup",tutup);b.textContent=tutup?"Tampilkan arti":"Sembunyikan arti"});
+ document.body.dataset.sub=sub;v.append(btn(lulus?"✓ Sudah lulus · ujian ulang":"Ujian kelulusan "+unit+" ini",ujian,"opt p"));const toggle=()=>btn(tutup?"Tampilkan arti":"Sembunyikan arti",b=>{tutup=!tutup;v.classList.toggle("tutup",tutup);b.textContent=tutup?"Tampilkan arti":"Sembunyikan arti"});
  const arti=(tag,x)=>{const e=$(tag,"arti",x);e.onclick=()=>e.classList.toggle("lihat");return e};
  if(sub=="Bunpou"){
   const lain=(ir?IB:BP).flat();
@@ -405,8 +412,33 @@ V.Huruf=()=>{
  if(hsub=="Tulis"){add(v,add($("div","row"),btn("Tulis kana",()=>{c.replaceChildren();isi()}),btn("Tulis kanji",()=>{c.replaceChildren();isi([...new Set(MN.flat().flatMap(w=>w[1].match(/[一-龯]/g)||[]))].join(""))})));
   const c=$("div");v.append(c);const isi=chars=>{const n=v.children.length;menulis(chars);c.append(...[...v.children].slice(n))};isi()}};
 document.getElementById("huruf").onclick=()=>go("Huruf");
+const PANDU={
+"Perkenalan":[["はじめまして。おなまえは？","Salam kenal. Siapa nama Anda?","わたしは アンです。","Saya An."],["おしごとは なんですか。","Apa pekerjaan Anda?","がくせいです。","Saya pelajar."],["おくには どちらですか。","Dari negara mana?","インドネシアです。","Indonesia."],["どうぞ よろしく。","Senang berkenalan.","こちらこそ よろしく おねがいします。","Saya juga, mohon bantuannya."]],
+"Di restoran":[["いらっしゃいませ。なんめいさまですか。","Selamat datang. Berapa orang?","ひとりです。","Satu orang."],["ごちゅうもんは？","Mau pesan apa?","ラーメンを ください。","Minta ramen."],["おのみものは？","Minumnya?","おみずを おねがいします。","Air putih, tolong."],["ありがとうございました。","Terima kasih.","ごちそうさまでした。","Terima kasih atas makanannya."]],
+"Di tempat kerja":[["おはようございます。","Selamat pagi.","おはようございます。","Selamat pagi."],["これを コピーしてください。","Tolong fotokopi ini.","はい、わかりました。","Baik, saya mengerti."],["もう おわりましたか。","Sudah selesai?","いいえ、まだです。","Belum."],["おつかれさまでした。","Terima kasih atas kerja kerasnya.","おさきに しつれいします。","Saya pulang duluan."]],
+"Bertanya jalan":[["どうしましたか。","Ada apa?","えきは どこですか。","Stasiun di mana?"],["まっすぐ いって、みぎに まがってください。","Lurus, lalu belok kanan.","みぎですね。","Ke kanan, ya."],["はい、そうです。","Ya, betul.","ありがとうございます。","Terima kasih."]]};
+function pandu(){
+ const area=$("div");
+ const mulai=nama=>{let n=0;area.replaceChildren();
+  const langkah=()=>{const g=PANDU[nama][n];if(!g){done("latihan");area.append($("div","box ok","Percakapan selesai. Ulangi sampai bisa menjawab tanpa melihat contoh."));return}
+   const [j,i,a,ai]=g,msg=$("small"),isi=$("input"),contoh=add($("details"),$("summary","","Lihat contoh jawaban"),$("div","jp",a),$("small","",ai),audio(a));
+   isi.placeholder="Jawab dalam bahasa Jepang";isi.setAttribute("aria-label","Jawaban Anda");
+   const bersih=t=>t.replace(/[\s。、？！?!.,]/g,"");
+   const lanjut=btn("Lanjut",()=>{n++;lanjut.remove();langkah()},"p");lanjut.hidden=true;
+   const cek=t=>{if(!t.trim())return;done("bicara");contoh.open=true;lanjut.hidden=false;msg.textContent="Jawaban Anda: "+t+(bersih(t)==bersih(a)?" (cocok dengan contoh)":". Bandingkan dengan contoh. Jawaban lain bisa juga benar.")};
+   isi.onkeydown=e=>{if(e.key=="Enter"&&!e.isComposing)cek(isi.value)};
+   const row=add($("div","row"),btn("Kirim",()=>cek(isi.value),"p"));
+   const R=window.SpeechRecognition||window.webkitSpeechRecognition;
+   if(R)row.append(btn("● Jawab dengan suara",()=>{const r=new R();r.lang="ja-JP";msg.textContent="Silakan bicara…";r.onresult=e=>cek(e.results[0][0].transcript);r.onerror=()=>msg.textContent="Mikrofon tidak bisa dipakai. Ketik jawaban, atau ucapkan lalu buka contohnya.";r.onend=()=>{if(msg.textContent=="Silakan bicara…")msg.textContent="Tidak terdengar. Coba lagi."};r.start()}));
+   row.append(btn("Lewati",()=>{contoh.open=true;lanjut.hidden=false}));
+   const box=add($("div","box"),$("small","",nama+" · "+(n+1)+"/"+PANDU[nama].length),$("div","jp",j),$("small","",i),audio(j),isi,row,msg,contoh,lanjut);
+   area.append(box);box.scrollIntoView({block:"nearest"});say(j)};
+  langkah()};
+ add(v,$("h2","","Percakapan terpandu"),$("small","","Bisa dipakai tanpa AI. Pilih situasi, dengarkan, lalu jawab."),add($("div","row"),...Object.keys(PANDU).map(x=>btn(x,()=>mulai(x)))),area)}
+const kaiwaAI=V.Kaiwa;
+V.Kaiwa=()=>{if(window.claude){kaiwaAI();pandu()}else{pandu();dengar()}};
 const nav=document.getElementById("nav");
 function go(x){v.replaceChildren();v.classList.remove("tutup");const inner=x=="Latihan"||x=="Kerja"||x=="Huruf";if(inner)v.append(btn("← Kembali ke Materi",()=>go("Belajar")));V[x]();[...nav.children].forEach(b=>b.dataset.k==(x=="Huruf"?"":inner?"Belajar":x)?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"));scrollTo(0,0)}
-["Belajar","Kaiwa","Sensei","Ujian","Progres"].forEach(x=>{const b=btn({Belajar:"Materi",Kaiwa:"Percakapan",Sensei:"AI Sensei",Progres:"Perkembangan"}[x]||x,()=>go(x));b.dataset.k=x;nav.append(b)});if(!window.claude)nav.querySelectorAll("button").forEach(b=>{if(/Percakapan|AI Sensei/.test(b.textContent))b.hidden=true});if(P.pos)({buku,bab,irL,sub}=P.pos);go("Belajar");
+["Belajar","Kaiwa","Sensei","Ujian","Progres"].forEach(x=>{const b=btn({Belajar:"Materi",Kaiwa:"Percakapan",Sensei:"AI Sensei",Progres:"Perkembangan"}[x]||x,()=>go(x));b.dataset.k=x;nav.append(b)});if(!window.claude)nav.querySelectorAll("button").forEach(b=>{if(/AI Sensei/.test(b.textContent))b.hidden=true});if(P.pos)({buku,bab,irL,sub}=P.pos);go("Belajar");
 if(!P.days[day()]&&new Date().toTimeString().slice(0,5)>=(P.jam||"19:00"))alertLine("Waktunya belajar. Hari ini Anda belum latihan.");
 </script></body></html>
